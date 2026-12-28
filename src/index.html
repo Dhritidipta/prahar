@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Raga music for the current hour of the day, made up as it goes.">
+<title>Prahar</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2316275a'/%3E%3Cpath d='M16 5c5 6 5 9 0 14-5-5-5-8 0-14z' fill='%23ffc27a'/%3E%3Cpath d='M5 19h22c-2 6-6 8-11 8S7 25 5 19z' fill='%23d9694a'/%3E%3C/svg%3E">
+<!-- styles -->
+</head>
+<body>
+<main>
+  <div class="view">
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <header>
+    <p id="watch" class="watch"></p>
+    <h1><span id="script" lang="hi"></span> <span id="name" class="latin"></span></h1>
+    <p id="mood" class="mood"></p>
+  </header>
+
+  <ol id="scale" class="scale" aria-label="Notes of this raga"></ol>
+  </div>
+
+  <section class="desk" aria-label="Controls">
+    <div class="transport">
+      <button id="play" class="play" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="icon-play" d="M7 4l13 8-13 8z"/><path class="icon-pause" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+        <span id="play-label">Begin</span>
+      </button>
+      <label class="field">Sit for
+        <select id="sitting">
+          <option value="0">as long as I like</option>
+          <option value="25">25 minutes</option>
+          <option value="50">50 minutes</option>
+          <option value="90">90 minutes</option>
+        </select>
+      </label>
+      <output id="remaining" class="remaining" aria-live="off"></output>
+      <fieldset class="voices">
+        <legend>Melody on</legend>
+        <label><input type="radio" name="instrument" value="bansuri" checked> Bansuri</label>
+        <label><input type="radio" name="instrument" value="santoor"> Santoor</label>
+      </fieldset>
+      <div class="mixer">
+        <label>Tanpura <input id="level-drone" type="range" min="0" max="1" step="0.01" value="0.5"></label>
+        <label>Melody <input id="level-melody" type="range" min="0" max="1" step="0.01" value="0.5"></label>
+        <label>Rain <input id="level-rain" type="range" min="0" max="1" step="0.01" value="0.15"></label>
+      </div>
+    </div>
+    <div class="day">
+      <div id="prahars" class="prahars" role="group" aria-label="Choose a watch of the day"></div>
+      <button id="now" class="now" type="button">Follow the clock</button>
+    </div>
+  </section>
+  <p id="status" class="visually-hidden" role="status"></p>
+</main>
+<!-- script -->
+</body>
+</html>
