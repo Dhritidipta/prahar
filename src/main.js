@@ -160,7 +160,7 @@ function buildPraharButtons() {
     const button = document.createElement('button');
     button.type = 'button';
     button.dataset.raga = item.name;
-    button.setAttribute('aria-label', `${item.name}, ${clockLabel(item.from)} to ${clockLabel(item.to)}`);
+    button.setAttribute('aria-label', `${clockLabel(item.from)} ${item.name}, until ${clockLabel(item.to)}`);
     const sky = document.createElement('span');
     sky.className = 'sky';
     const colours = [0, 1, 2, 3].map((h) => skyAt(item.from + h).horizon);
