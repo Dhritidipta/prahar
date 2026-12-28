@@ -5,7 +5,7 @@ import { loadSettings, saveSettings } from './settings.js';
 import { skyAt } from './sky.js';
 import { createStage } from './stage.js';
 import { openStorage } from './storage.js';
-import { devanagariOf } from './swara.js';
+import { PITCHES, devanagariOf } from './swara.js';
 
 const $ = (id) => document.getElementById(id);
 const storage = openStorage();
@@ -22,6 +22,7 @@ let shownHour = clockHour();
 let endsAt = null;
 let remainingMs = null;
 let suspendTimer = null;
+let wakeLock = null;
 
 function clockHour() {
   const now = new Date();
@@ -63,6 +64,7 @@ function choose(next, { follow }) {
 function openStage() {
   const context = new AudioContext({ latencyHint: 'playback' });
   stage = createStage(context, createRandom(Date.now()));
+  stage.setSa(PITCHES[settings.pitch]);
   stage.setInstrument(settings.instrument);
   for (const name of ['drone', 'melody', 'rain']) stage.setLevel(name, settings[name]);
 }
@@ -72,6 +74,39 @@ function setPlaying(value, message) {
   $('play').setAttribute('aria-pressed', String(value));
   $('play-label').textContent = value ? 'Pause' : 'Begin';
   $('status').textContent = message;
+  keepAwake();
+}
+
+/** A phone that locks itself would cut the music off, so ask it not to while playing. */
+async function keepAwake() {
+  if (!playing) {
+    wakeLock?.release();
+    wakeLock = null;
+  } else if (!wakeLock || wakeLock.released) {
+    wakeLock = await navigator.wakeLock?.request('screen').catch(() => null);
+    if (!playing) keepAwake();
+  }
+}
+
+/** Coming back to the page: the phone drops the wake lock, and sometimes the sound too. */
+function comeBack() {
+  if (document.hidden || !playing) return;
+  keepAwake();
+  stage.context.resume();
+}
+
+function showDesk(visible) {
+  $('desk').hidden = !visible;
+  $('desk-toggle').setAttribute('aria-expanded', String(visible));
+  $('desk-toggle').textContent = visible ? 'Hide controls' : 'Show controls';
+}
+
+async function toggleDesk() {
+  const hide = !$('desk').hidden;
+  showDesk(!hide);
+  // Full screen is a nicety that previews and some browsers refuse.
+  if (hide) await document.documentElement.requestFullscreen?.().catch(() => {});
+  else if (document.fullscreenElement) await document.exitFullscreen();
 }
 
 async function play() {
@@ -184,6 +219,17 @@ function bindControls() {
   $('sitting').addEventListener('change', () => {
     remainingMs = null;
     if (playing) startSitting();
+  });
+  $('desk-toggle').addEventListener('click', toggleDesk);
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) showDesk(true); });
+  document.addEventListener('visibilitychange', comeBack);
+  $('pitch').append(...Object.keys(PITCHES).map((name) => new Option(name, name)));
+  $('pitch').value = settings.pitch;
+  $('pitch').addEventListener('change', () => {
+    settings.pitch = $('pitch').value;
+    saveSettings(storage, settings);
+    stage?.setSa(PITCHES[settings.pitch]);
+    if (playing) stage.begin(raga);
   });
   for (const input of document.querySelectorAll('[name="instrument"]')) {
     input.checked = input.value === settings.instrument;

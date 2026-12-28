@@ -4,6 +4,7 @@ import { createMelody, ceilingAt, walk } from '../src/melody.js';
 import { RAGAS, notesOf, ragaForHour } from '../src/ragas.js';
 import { createRandom } from '../src/random.js';
 import { frequencyOf, parseSwaras } from '../src/swara.js';
+import { loadSettings } from '../src/settings.js';
 
 function phrases(raga, count, seed = 7) {
   const melody = createMelody(raga, createRandom(seed));
@@ -66,4 +67,10 @@ test('the range opens up and then closes again', () => {
 test('a seed always gives the same music, and a new seed gives new music', () => {
   assert.deepEqual(phrases(RAGAS[0], 20, 1), phrases(RAGAS[0], 20, 1));
   assert.notDeepEqual(phrases(RAGAS[0], 20, 1), phrases(RAGAS[0], 20, 2));
+});
+
+test('settings remember a pitch, and ignore one that does not exist', () => {
+  const holding = (value) => ({ getItem: () => JSON.stringify(value) });
+  assert.equal(loadSettings(holding({ pitch: 'F' })).pitch, 'F');
+  assert.equal(loadSettings(holding({ pitch: 'constructor' })).pitch, 'C#');
 });

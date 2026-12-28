@@ -27,6 +27,13 @@ main { min-height: 100%; display: flex; flex-direction: column; }
   background: radial-gradient(ellipse 48rem 30rem at 0 20%, rgb(8 16 44 / 62%), transparent);
 }
 header, .scale { position: relative; z-index: 1; }
+.desk-toggle {
+  position: absolute; z-index: 2; top: 1rem; right: 1rem; padding: 0.25rem 0.875rem;
+  background: rgb(11 16 36 / 65%); border: 1px solid var(--line); border-radius: 2rem; font-size: 0.875rem;
+}
+.desk-toggle:hover { border-color: var(--ink-soft); }
+.desk-toggle[aria-expanded='false'] { opacity: 0.75; }
+.desk[hidden] { display: none; }
 
 header {
   padding: clamp(1.25rem, 4vw, 3.5rem) clamp(1.25rem, 5vw, 4.5rem) 0;

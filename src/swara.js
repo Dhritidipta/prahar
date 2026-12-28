@@ -39,3 +39,9 @@ export function frequencyOf(note, sa) {
 
 export const devanagariOf = (name) => SWARAS[name].devanagari;
 export const semitoneOf = (name) => SWARAS[name].semitone;
+
+/** The pitches Sa can be tuned to, from a low voice to a high one, in hertz. */
+export const PITCHES = {
+  G: 98, A: 110, 'A#': 116.5, B: 123.5, C: 130.8, 'C#': 138.6, D: 146.8, E: 164.8, F: 174.6,
+};
+export const USUAL_PITCH = 'C#';

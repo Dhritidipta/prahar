@@ -1,10 +1,8 @@
 import { rainLoop, roomResponse } from './ambience.js';
 import { createMelody } from './melody.js';
 import { santoorString, tanpuraString } from './strings.js';
-import { frequencyOf, parseSwaras } from './swara.js';
+import { PITCHES, USUAL_PITCH, frequencyOf, parseSwaras } from './swara.js';
 
-const DRONE_SA = 138.6;
-const MELODY_SA = DRONE_SA * 2;
 const LOOK_AHEAD_SECONDS = 3;
 const STRING_GAP_SECONDS = 1.35;
 const CROSSFADE_SECONDS = 1.6;
@@ -54,6 +52,7 @@ export function createStage(context, random) {
   const plucks = new Map();
   let sitting = null;
   let instrument = 'bansuri';
+  let sa = PITCHES[USUAL_PITCH];
 
   function toBuffer(samples) {
     const buffer = context.createBuffer(1, samples.length, context.sampleRate);
@@ -81,7 +80,7 @@ export function createStage(context, random) {
     while (target.droneAt < context.currentTime + LOOK_AHEAD_SECONDS) {
       const index = target.stringIndex % strings.length;
       const [note] = parseSwaras(strings[index]);
-      const buffer = stringBuffer(tanpuraString, frequencyOf(note, DRONE_SA));
+      const buffer = stringBuffer(tanpuraString, frequencyOf(note, sa));
       playBuffer(buffer, target.droneAt, 0.8, (index - 1.5) * 0.22, target.droneOut);
       target.stringIndex += 1;
       target.droneAt += STRING_GAP_SECONDS;
@@ -101,7 +100,7 @@ export function createStage(context, random) {
   function playSantoor(target, notes) {
     let at = target.melodyAt;
     for (const note of notes) {
-      const buffer = stringBuffer(santoorString, frequencyOf(note, MELODY_SA));
+      const buffer = stringBuffer(santoorString, frequencyOf(note, sa * 2));
       playBuffer(buffer, at, note.held ? 0.95 : 0.7, note.step / 40, target.melodyOut);
       // Long notes are kept alive with a soft roll, since a struck string cannot sustain.
       if (note.held) {
@@ -135,7 +134,7 @@ export function createStage(context, random) {
 
     let at = start;
     notes.forEach((note, i) => {
-      const frequency = frequencyOf(note, MELODY_SA);
+      const frequency = frequencyOf(note, sa * 2);
       // A meend slides through the start of the note; otherwise the finger just lifts.
       const slide = i === 0 ? 0.001 : note.glide ? Math.min(0.28, note.seconds * 0.45) : 0.03;
       if (i === 0) voice.frequency.setValueAtTime(frequency * 0.97, at);
@@ -238,6 +237,12 @@ export function createStage(context, random) {
 
     setInstrument(name) {
       instrument = name;
+    },
+
+    /** Sa for the drone, in hertz. The melody sits an octave above. Heard from the next begin(). */
+    setSa(frequency) {
+      sa = frequency;
+      plucks.clear();
     },
 
     /** Notes whose moment has come since the last call. */

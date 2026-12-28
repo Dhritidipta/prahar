@@ -22,6 +22,9 @@ offline and there is nothing to install.
 | Space | Play or pause |
 | 1 to 8 | Jump to a watch of the day, starting from 6 am |
 
+Tune Sa to your own voice or instrument with **Sa on**. **Hide controls** leaves
+only the river. Where the browser allows it, the screen stays on while it plays.
+
 | Hours | Raga | Hours | Raga |
 |---|---|---|---|
 | 6 to 9 am | Bhairav | 6 to 9 pm | Yaman |
