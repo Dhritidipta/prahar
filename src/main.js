@@ -4,10 +4,12 @@ import { createScene } from './scene.js';
 import { loadSettings, saveSettings } from './settings.js';
 import { skyAt } from './sky.js';
 import { createStage } from './stage.js';
+import { openStorage } from './storage.js';
 import { devanagariOf } from './swara.js';
 
 const $ = (id) => document.getElementById(id);
-const settings = loadSettings(localStorage);
+const storage = openStorage();
+const settings = loadSettings(storage);
 const scene = createScene($('scene'), {
   still: matchMedia('(prefers-reduced-motion: reduce)').matches,
 });
@@ -188,7 +190,7 @@ function bindControls() {
     input.addEventListener('change', () => {
       settings.instrument = input.value;
       stage?.setInstrument(input.value);
-      saveSettings(localStorage, settings);
+      saveSettings(storage, settings);
     });
   }
   for (const name of ['drone', 'melody', 'rain']) {
@@ -197,7 +199,7 @@ function bindControls() {
     slider.addEventListener('input', () => {
       settings[name] = Number(slider.value);
       stage?.setLevel(name, settings[name]);
-      saveSettings(localStorage, settings);
+      saveSettings(storage, settings);
     });
   }
   document.addEventListener('keydown', (event) => {
