@@ -1,0 +1,16 @@
+{
+  "name": "prahar",
+  "version": "1.0.0",
+  "description": "Generative raga music for the current hour of the day, in one HTML file.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node build.mjs --check",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
