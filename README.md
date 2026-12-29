@@ -2,6 +2,8 @@
 
 Raga music for the current hour of the day, made up as it goes.
 
+**[Open Prahar](https://dhritidipta.github.io/prahar/)** (it plays sound once you press Begin)
+
 ![Yaman at dusk: lamps floating on a river below a purple sky](docs/evening.jpg)
 
 Hindustani music divides the day into eight watches of three hours, called
@@ -9,13 +11,18 @@ prahars, and gives each its own ragas. Prahar knows what time it is, picks the
 raga, and improvises on a bansuri or santoor over a tanpura drone. Every note
 sets a lamp on the river: low notes on the left, high notes on the right.
 
-It is meant for working to. Set a sitting of 25, 50 or 90 minutes, and when the
+## What it is for
+
+Background music for working, that fits the time of day and never repeats. Set a sitting of 25, 50 or 90 minutes, and when the
 time is up the melody finds its own way back to Sa instead of ringing an alarm.
 
 ## Use it
 
-Open `prahar.html` in a browser. That one file is the whole app. It works
-offline and there is nothing to install.
+Open [the website](https://dhritidipta.github.io/prahar/). To keep a copy that works offline, download
+`prahar.html` from the [latest release](https://github.com/Dhritidipta/prahar/releases/latest) and open it in a
+browser. That one file is the whole app.
+
+It sends nothing anywhere. Your settings stay in your browser.
 
 | Key | Does |
 |---|---|
@@ -60,11 +67,14 @@ Needs Node 22 or later.
 ```
 npm install
 npm test
-npm run build    # rebuilds prahar.html from src/
+npm run build    # writes dist/index.html
 ```
 
-`prahar.html` is committed so the app opens without a build. CI fails if it is
-out of date.
+## Releases
+
+Every push to `main` runs the tests and updates the website. To release, raise the version in
+`package.json` in your change. When that reaches `main`, GitHub makes the release with
+its notes and download. A version that is already out is never replaced.
 
 ## Licence
 
