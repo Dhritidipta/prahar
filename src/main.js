@@ -1,11 +1,20 @@
+import { makeInstallable } from './install.js';
 import { createRandom } from './random.js';
-import { RAGAS, notesOf, ragaForHour } from './ragas.js';
+import { notesOf, partnerOf, ragaForMoment } from './ragas.js';
+import { recordPerformance } from './recording.js';
+import { TAALS } from './rhythm.js';
 import { createScene } from './scene.js';
-import { loadSettings, saveSettings } from './settings.js';
-import { skyAt } from './sky.js';
+import { LEVELS, loadSettings, saveSettings } from './settings.js';
 import { createStage } from './stage.js';
 import { openStorage } from './storage.js';
 import { PITCHES, devanagariOf } from './swara.js';
+import { clockFace, createTimer } from './timer.js';
+import { clockLabel, createWatchStrip } from './watches.js';
+
+const RECORDING_SECONDS = 180;
+/** A note that sounded longer ago than this no longer lights up in the scale. */
+const FRESH_SECONDS = 0.5;
+const SAVE_LABEL = 'Save 3 minutes as audio';
 
 const $ = (id) => document.getElementById(id);
 const storage = openStorage();
@@ -14,24 +23,22 @@ const scene = createScene($('scene'), {
   still: matchMedia('(prefers-reduced-motion: reduce)').matches,
 });
 
+const timer = createTimer();
+const watches = createWatchStrip($('prahars'), (chosen) => choose(chosen, { follow: false }));
+
 let stage = null;
 let playing = false;
 let followingClock = true;
-let raga = ragaForHour(clockHour());
+let raga = ragaForMoment(new Date());
 let shownHour = clockHour();
-let endsAt = null;
-let remainingMs = null;
 let suspendTimer = null;
+/** Set while the melody is finding its way home at the end of a sitting. */
+let homecoming = null;
 let wakeLock = null;
 
 function clockHour() {
   const now = new Date();
   return now.getHours() + now.getMinutes() / 60;
-}
-
-function clockLabel(hour) {
-  const suffix = hour % 24 < 12 ? 'am' : 'pm';
-  return `${hour % 12 || 12} ${suffix}`;
 }
 
 function showRaga() {
@@ -46,9 +53,8 @@ function showRaga() {
     item.textContent = devanagariOf(name);
     return item;
   }));
-  for (const button of $('prahars').children) {
-    button.setAttribute('aria-pressed', String(button.dataset.raga === raga.name));
-  }
+  $('partner').textContent = `Play ${partnerOf(raga).name} instead`;
+  watches.show(raga);
   $('now').hidden = followingClock;
   document.title = `${raga.name} · Prahar`;
 }
@@ -58,15 +64,28 @@ function choose(next, { follow }) {
   const changed = next !== raga;
   raga = next;
   showRaga();
-  if (changed && playing) stage.begin(raga);
+  if (changed) restart();
+}
+
+/** Some changes, such as another raga or pitch, need the music to start afresh. */
+function restart() {
+  if (!playing) return;
+  // Choosing something new during the last notes means the listener wants to go on.
+  cancelHomecoming();
+  stage.begin(raga);
 }
 
 function openStage() {
   const context = new AudioContext({ latencyHint: 'playback' });
   stage = createStage(context, createRandom(Date.now()));
-  stage.setSa(PITCHES[settings.pitch]);
-  stage.setInstrument(settings.instrument);
-  for (const name of ['drone', 'melody', 'rain']) stage.setLevel(name, settings[name]);
+  applySettings(stage);
+}
+
+function applySettings(target) {
+  target.setSa(PITCHES[settings.pitch]);
+  target.setTaal(settings.taal);
+  target.setInstrument(settings.instrument);
+  for (const name of LEVELS) target.setLevel(name, settings[name]);
 }
 
 function setPlaying(value, message) {
@@ -116,54 +135,51 @@ async function play() {
   await stage.context.resume();
   if (!playing) return;
   stage.begin(raga);
-  if (remainingMs === null) startSitting();
-  else endsAt = Date.now() + remainingMs;
+  if (timer.left(Date.now()) === null) startSitting();
+  else timer.resume(Date.now());
 }
 
 function pause(message = 'Paused') {
+  cancelHomecoming();
   setPlaying(false, message);
-  if (endsAt !== null) remainingMs = Math.max(0, endsAt - Date.now());
-  endsAt = null;
+  timer.pause(Date.now());
   stage.hush();
   suspendTimer = setTimeout(() => stage.context.suspend(), 1500);
 }
 
 function startSitting() {
-  const minutes = Number($('sitting').value);
-  endsAt = minutes ? Date.now() + minutes * 60_000 : null;
-  remainingMs = null;
+  timer.start(Number($('sitting').value), Date.now());
   showRemaining();
 }
 
 function showRemaining() {
-  const left = endsAt === null ? remainingMs : endsAt - Date.now();
-  if (left === null) {
-    $('remaining').textContent = '';
-    return;
-  }
-  const seconds = Math.max(0, Math.ceil(left / 1000));
-  $('remaining').textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  const left = timer.left(Date.now());
+  $('remaining').textContent = left === null ? '' : clockFace(left);
 }
 
 /** The clock ran out: let the melody resolve, then stop. */
 function endSitting() {
-  endsAt = null;
-  remainingMs = null;
-  const seconds = stage.finish();
-  const finished = raga;
-  setTimeout(() => {
-    if (playing && raga === finished && endsAt === null) pause('Your sitting is over');
-  }, seconds * 1000);
+  timer.clear();
+  homecoming = setTimeout(() => pause('Your sitting is over'), stage.finish() * 1000);
+}
+
+function cancelHomecoming() {
+  clearTimeout(homecoming);
+  homecoming = null;
+}
+
+/** Moves on when a new watch begins, and leaves the listener's choice within a watch alone. */
+function followClock() {
+  const current = ragaForMoment(new Date());
+  if (current.from !== raga.from) choose(current, { follow: true });
 }
 
 function everyQuarterSecond() {
-  if (followingClock) {
-    const current = ragaForHour(clockHour());
-    if (current !== raga) choose(current, { follow: true });
-  }
+  // A new watch can wait until the last notes of a sitting are over.
+  if (followingClock && !homecoming) followClock();
   if (!playing) return;
   stage.tick();
-  if (endsAt !== null && Date.now() >= endsAt) endSitting();
+  if (timer.isOver(Date.now())) endSitting();
   showRemaining();
 }
 
@@ -182,54 +198,73 @@ function frame(milliseconds) {
   const distance = ((wanted - shownHour + 36) % 24) - 12;
   shownHour = (shownHour + distance * 0.035 + 24) % 24;
   if (playing) {
-    for (const note of stage.takeSoundedNotes()) {
-      scene.addLamp(note, seconds);
-      lightUp(note);
+    for (const { note, ago } of stage.takeSoundedNotes()) {
+      // Coming back to a hidden page, the lamps are where they would have drifted to.
+      scene.addLamp(note, seconds - ago);
+      if (ago < FRESH_SECONDS) lightUp(note);
     }
   }
   scene.draw(shownHour, seconds);
   requestAnimationFrame(frame);
 }
 
-function buildPraharButtons() {
-  const fromDawn = [...RAGAS].sort((a, b) => ((a.from + 18) % 24) - ((b.from + 18) % 24));
-  $('prahars').append(...fromDawn.map((item) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.dataset.raga = item.name;
-    button.setAttribute('aria-label', `${clockLabel(item.from)} ${item.name}, until ${clockLabel(item.to)}`);
-    const sky = document.createElement('span');
-    sky.className = 'sky';
-    const colours = [0, 1, 2, 3].map((h) => skyAt(item.from + h).horizon);
-    sky.style.background = `linear-gradient(90deg, ${colours.join(', ')})`;
-    const time = document.createElement('span');
-    time.textContent = clockLabel(item.from);
-    const name = document.createElement('span');
-    name.className = 'raga';
-    name.textContent = ` ${item.name}`;
-    button.append(sky, time, name);
-    button.addEventListener('click', () => choose(item, { follow: false }));
-    return button;
-  }));
+/** Makes a fresh performance as a file, for an alarm tone or a video. */
+async function saveRecording() {
+  const button = $('save');
+  const chosen = raga;
+  button.disabled = true;
+  $('status').textContent = button.textContent = `Making ${chosen.name}…`;
+  try {
+    const file = await recordPerformance(chosen, { seconds: RECORDING_SECONDS, seed: Date.now(), prepare: applySettings });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(file);
+    link.download = `${chosen.name}.wav`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+    $('status').textContent = 'Saved to your downloads';
+    button.textContent = SAVE_LABEL;
+  } catch {
+    $('status').textContent = button.textContent = 'This browser can\'t record';
+  } finally {
+    button.disabled = false;
+  }
+}
+
+/** A choice that is remembered, and heard once the music starts afresh. */
+function bindSelect(name, apply) {
+  $(name).value = settings[name];
+  $(name).addEventListener('change', () => {
+    settings[name] = $(name).value;
+    saveSettings(storage, settings);
+    apply(settings[name]);
+    restart();
+  });
+}
+
+function showTablaLevel() {
+  $('tabla-mix').hidden = !(settings.taal in TAALS);
 }
 
 function bindControls() {
   $('play').addEventListener('click', () => (playing ? pause() : play()));
-  $('now').addEventListener('click', () => choose(ragaForHour(clockHour()), { follow: true }));
+  $('now').addEventListener('click', () => choose(ragaForMoment(new Date()), { follow: true }));
+  $('partner').addEventListener('click', () => choose(partnerOf(raga), { follow: followingClock }));
+  $('save').addEventListener('click', saveRecording);
   $('sitting').addEventListener('change', () => {
-    remainingMs = null;
+    timer.clear();
+    if (homecoming) restart();
     if (playing) startSitting();
   });
   $('desk-toggle').addEventListener('click', toggleDesk);
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) showDesk(true); });
   document.addEventListener('visibilitychange', comeBack);
   $('pitch').append(...Object.keys(PITCHES).map((name) => new Option(name, name)));
-  $('pitch').value = settings.pitch;
-  $('pitch').addEventListener('change', () => {
-    settings.pitch = $('pitch').value;
-    saveSettings(storage, settings);
-    stage?.setSa(PITCHES[settings.pitch]);
-    if (playing) stage.begin(raga);
+  bindSelect('pitch', (value) => stage?.setSa(PITCHES[value]));
+  $('taal').append(...Object.values(TAALS).map(({ id, label }) => new Option(label, id)));
+  showTablaLevel();
+  bindSelect('taal', (value) => {
+    stage?.setTaal(value);
+    showTablaLevel();
   });
   for (const input of document.querySelectorAll('[name="instrument"]')) {
     input.checked = input.value === settings.instrument;
@@ -239,7 +274,7 @@ function bindControls() {
       saveSettings(storage, settings);
     });
   }
-  for (const name of ['drone', 'melody', 'rain']) {
+  for (const name of LEVELS) {
     const slider = $(`level-${name}`);
     slider.value = settings[name];
     slider.addEventListener('input', () => {
@@ -260,10 +295,11 @@ function bindControls() {
   });
 }
 
-buildPraharButtons();
+$('save').textContent = SAVE_LABEL;
 bindControls();
 showRaga();
 scene.resize();
 new ResizeObserver(scene.resize).observe($('scene'));
 setInterval(everyQuarterSecond, 250);
 requestAnimationFrame(frame);
+makeInstallable();

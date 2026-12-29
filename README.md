@@ -8,19 +8,21 @@ Raga music for the current hour of the day, made up as it goes.
 
 Hindustani music divides the day into eight watches of three hours, called
 prahars, and gives each its own ragas. Prahar knows what time it is, picks the
-raga, and improvises on a bansuri or santoor over a tanpura drone. Every note
-sets a lamp on the river: low notes on the left, high notes on the right.
+raga, and improvises on a bansuri or santoor over a tanpura drone, with a tabla
+if you want one. Every note sets a lamp on the river: low notes on the left,
+high notes on the right.
 
 ## What it is for
 
 Background music for working, that fits the time of day and never repeats. Set a sitting of 25, 50 or 90 minutes, and when the
-time is up the melody finds its own way back to Sa instead of ringing an alarm.
+time is up the melody finds its own way back to Sa instead of ringing an alarm. With the tabla on, it closes with a tihai.
 
 ## Use it
 
-Open [the website](https://dhritidipta.github.io/prahar/). To keep a copy that works offline, download
-`prahar.html` from the [latest release](https://github.com/Dhritidipta/prahar/releases/latest) and open it in a
-browser. That one file is the whole app.
+Open [the website](https://dhritidipta.github.io/prahar/). Your browser can install it as an app
+("Install" or "Add to Home Screen"), and it then opens without a connection too. Or download `prahar.html`
+from the [latest release](https://github.com/Dhritidipta/prahar/releases/latest) and open it in a browser. That
+one file is the whole app.
 
 It sends nothing anywhere. Your settings stay in your browser.
 
@@ -29,15 +31,26 @@ It sends nothing anywhere. Your settings stay in your browser.
 | Space | Play or pause |
 | 1 to 8 | Jump to a watch of the day, starting from 6 am |
 
-Tune Sa to your own voice or instrument with **Sa on**. **Hide controls** leaves
-only the river. Where the browser allows it, the screen stays on while it plays.
+- **Tabla** keeps time in Teentaal, Ektaal, Jhaptaal, Keherwa or Rupak. The melody
+  then arrives on the strong beats. Without it, the music floats free, as an alap does.
+- **Sa on** tunes the music to your own voice or instrument.
+- **Save 3 minutes as audio** makes a fresh performance with your settings as a WAV
+  file, for an alarm tone or a video. It is yours to use as you like.
+- **Hide controls** leaves only the river.
 
-| Hours | Raga | Hours | Raga |
-|---|---|---|---|
-| 6 to 9 am | Bhairav | 6 to 9 pm | Yaman |
-| 9 am to 12 pm | Todi | 9 pm to 12 am | Bageshri |
-| 12 to 3 pm | Brindavani Sarang | 12 to 3 am | Malkauns |
-| 3 to 6 pm | Bhimpalasi | 3 to 6 am | Lalit |
+Where the browser allows it, the screen stays on while it plays. Each watch has
+two ragas, which take turns by date. The line under the title switches between them.
+
+| Hours | Ragas |
+|---|---|
+| 6 to 9 am | Bhairav, Ahir Bhairav |
+| 9 am to 12 pm | Todi, Jaunpuri |
+| 12 to 3 pm | Brindavani Sarang, Shuddh Sarang |
+| 3 to 6 pm | Bhimpalasi, Multani |
+| 6 to 9 pm | Yaman, Puriya Dhanashree |
+| 9 pm to 12 am | Bageshri, Desh |
+| 12 to 3 am | Malkauns, Chandrakauns |
+| 3 to 6 am | Lalit, Jogiya |
 
 ## How it works
 
@@ -47,6 +60,11 @@ There are no recordings. All the sound is computed in the browser.
   the scale, way down, resting notes and signature phrases. The improviser walks
   only along those paths. Over fourteen phrases it widens its range, touches the
   upper octave and returns to Sa.
+- **Rhythm** (`src/rhythm.js`): with a tabla, every note becomes a whole number of
+  half beats, and each phrase starts late enough for its last note to arrive on
+  the first beat of a section, or on sam if that is near.
+- **Drums** (`src/tabla.js`): the small drum rings on Sa with clear overtones, and
+  the large one swells in pitch as a pressing palm makes it do.
 - **Strings** (`src/strings.js`): the tanpura is built from up to 32 overtones.
   A bright band of them sinks after each pluck, which is what a tanpura's curved
   bridge does to a real string.
@@ -56,13 +74,14 @@ There are no recordings. All the sound is computed in the browser.
 - **Tuning** (`src/swara.js`): just intonation, so intervals ring against the
   drone instead of beating.
 
-Ragas are far richer than eight small rule sets. Times and note choices also
+Ragas are far richer than sixteen small rule sets. Times and note choices also
 differ between schools. Treat this as a sketch made with affection, not a
 reference.
 
 ## Develop
 
-Needs Node 22 or later.
+Needs Node 22 or later. To add a raga or a taal, add an entry to `src/ragas.js` or
+`src/rhythm.js`; the tests cover it from there. Each watch needs exactly two ragas.
 
 ```
 npm install

@@ -44,6 +44,11 @@ h1 { font-family: var(--display); font-weight: 400; line-height: 1.1; }
 #script { display: block; font-size: clamp(3.5rem, 11vw, 8.5rem); line-height: 1.25; }
 .latin { display: block; font-size: clamp(1.5rem, 3vw, 2.25rem); }
 .mood { max-width: 26rem; margin-top: 0.5rem; font-size: 1.125rem; }
+.partner {
+  margin-top: 0.5rem; padding: 0; background: none; border: 0; text-shadow: inherit;
+  text-decoration: underline 1px; text-underline-offset: 0.25em;
+}
+.partner:hover { color: var(--lamp); }
 
 .scale {
   margin-top: auto; padding: 1rem clamp(1.25rem, 5vw, 4.5rem); list-style: none;
@@ -79,6 +84,7 @@ input { accent-color: var(--lamp); }
 
 .mixer { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin-left: auto; color: var(--ink-soft); }
 .mixer label { display: flex; align-items: center; gap: 0.5rem; }
+.mixer label[hidden] { display: none; }
 .mixer input { width: 6rem; height: 1.5rem; }
 
 .day { display: flex; align-items: stretch; gap: 1rem; margin-top: 1rem; }
@@ -91,9 +97,11 @@ input { accent-color: var(--lamp); }
 .prahars button:hover { color: var(--ink); }
 .prahars button[aria-pressed='true'] { color: var(--ink); font-weight: 600; }
 .prahars button[aria-pressed='true'] .sky { border-bottom-color: var(--lamp); }
-.now { align-self: flex-start; background: none; border: 1px solid var(--line); border-radius: 2rem; padding: 0.25rem 1rem; }
-.now:hover { border-color: var(--ink-soft); }
-.now[hidden] { display: none; }
+.aside { display: flex; flex-direction: column; align-items: stretch; gap: 0.5rem; }
+.quiet { background: none; border: 1px solid var(--line); border-radius: 2rem; padding: 0.25rem 1rem; }
+.quiet:hover:not(:disabled) { border-color: var(--ink-soft); }
+.quiet:disabled { color: var(--ink-soft); cursor: default; }
+.quiet[hidden] { display: none; }
 
 :focus-visible { outline: 2px solid var(--lamp); outline-offset: 3px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -104,7 +112,7 @@ input { accent-color: var(--lamp); }
   .prahars .raga { display: none; }
   .prahars button { text-align: center; }
   .day { flex-direction: column; gap: 0.5rem; }
-  .now { align-self: center; }
+  .aside { flex-flow: row wrap; justify-content: center; }
   .mixer { width: 100%; gap: 0; }
   .mixer label { flex: 1 0 100%; justify-content: space-between; }
   .mixer input { width: 65%; }
