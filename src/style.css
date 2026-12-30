@@ -26,7 +26,7 @@ main { min-height: 100%; display: flex; flex-direction: column; }
   content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
   background: radial-gradient(ellipse 48rem 30rem at 0 20%, rgb(8 16 44 / 62%), transparent);
 }
-header, .scale { position: relative; z-index: 1; }
+header, .scale, .teacher { position: relative; z-index: 1; }
 .desk-toggle {
   position: absolute; z-index: 2; top: 1rem; right: 1rem; padding: 0.25rem 0.875rem;
   background: rgb(11 16 36 / 65%); border: 1px solid var(--line); border-radius: 2rem; font-size: 0.875rem;
@@ -57,6 +57,20 @@ h1 { font-family: var(--display); font-weight: 400; line-height: 1.1; }
 }
 .scale li { opacity: 0.8; transition: opacity 1.4s, color 1.4s, text-shadow 1.4s; }
 .scale li.sounding { opacity: 1; color: var(--lamp); text-shadow: 0 0 1.25rem var(--lamp); transition-duration: 0.08s; }
+
+/* The teacher's words, and the phrase to copy. Each note stands as high as it sounds. */
+.teacher { margin-top: auto; padding: 1rem clamp(1.25rem, 5vw, 4.5rem) 0; font-size: 1.25rem; text-shadow: 0 1px 3px rgb(5 10 30 / 80%); }
+.teacher:empty { display: none; }
+.teacher ~ .scale { margin-top: 0; }
+.teacher:empty ~ .scale { margin-top: auto; }
+.scale[hidden] { display: none; }
+.phrase { justify-content: flex-start; gap: clamp(0.5rem, 3vw, 3rem); padding-top: 3.5rem; font-size: clamp(1.75rem, 5vw, 3rem); }
+.phrase li { opacity: 1; min-width: 2.125rem; text-align: center; }
+.phrase span { display: inline-block; transform: translateY(calc(var(--step) * -0.2rem)); }
+.phrase small { display: block; min-height: 1.5em; margin-top: 0.75rem; font: 600 0.875rem/1.4 var(--body); text-shadow: 0 1px 3px rgb(5 10 30 / 90%); }
+.phrase .good { color: #b9f0b4; }
+.phrase .low, .phrase .high { color: var(--lamp); }
+.phrase .missed { color: var(--ink-soft); }
 
 .desk { background: var(--desk); border-top: 1px solid var(--line); padding: 1rem clamp(1.25rem, 5vw, 4.5rem) 1.25rem; }
 .transport { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.75rem; }
@@ -101,6 +115,7 @@ input { accent-color: var(--lamp); }
 .quiet { background: none; border: 1px solid var(--line); border-radius: 2rem; padding: 0.25rem 1rem; }
 .quiet:hover:not(:disabled) { border-color: var(--ink-soft); }
 .quiet:disabled { color: var(--ink-soft); cursor: default; }
+.practise[aria-pressed='true'] { background: var(--ink); color: var(--desk); border-color: var(--ink); }
 .quiet[hidden] { display: none; }
 
 :focus-visible { outline: 2px solid var(--lamp); outline-offset: 3px; }

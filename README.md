@@ -17,6 +17,18 @@ high notes on the right.
 Background music for working, that fits the time of day and never repeats. Set a sitting of 25, 50 or 90 minutes, and when the
 time is up the melody finds its own way back to Sa instead of ringing an alarm. With the tabla on, it closes with a tihai.
 
+## Learn a raga by singing it
+
+Press **Sing it back**. The instrument plays a short phrase and waits for you to
+answer. Allow the microphone, and it shows which notes were right and which were
+low or high, in whichever octave suits your voice. A phrase that goes wrong comes
+again; as they go right they grow from three notes to eight. Set **Sa on** to your
+own pitch first, and use headphones if you can.
+
+What the microphone hears is turned into a pitch inside the page. Nothing is
+recorded or sent. Without a microphone, every phrase simply comes twice, with a gap
+to sing in.
+
 ## Use it
 
 Open [the website](https://dhritidipta.github.io/prahar/). Your browser can install it as an app
@@ -63,6 +75,10 @@ There are no recordings. All the sound is computed in the browser.
 - **Rhythm** (`src/rhythm.js`): with a tabla, every note becomes a whole number of
   half beats, and each phrase starts late enough for its last note to arrive on
   the first beat of a section, or on sam if that is near.
+- **Listening** (`src/pitch.js`, `src/lesson.js`): the YIN method finds the pitch
+  25 times a second. Those pitches are shared out over the notes of the phrase in the
+  way that suits the singer best, so singing faster or slower is fine. Up to 35
+  hundredths of a semitone away counts as right.
 - **Drums** (`src/tabla.js`): the small drum rings on Sa with clear overtones, and
   the large one swells in pitch as a pressing palm makes it do.
 - **Strings** (`src/strings.js`): the tanpura is built from up to 32 overtones.

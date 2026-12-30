@@ -22,6 +22,8 @@
 
   <button id="desk-toggle" class="desk-toggle" type="button" aria-expanded="true" aria-controls="desk">Hide controls</button>
 
+  <p id="teacher" class="teacher" role="status"></p>
+  <ol id="phrase" class="scale phrase" aria-label="The phrase to sing" hidden></ol>
   <ol id="scale" class="scale" aria-label="Notes of this raga"></ol>
   </div>
 
@@ -31,6 +33,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path class="icon-play" d="M7 4l13 8-13 8z"/><path class="icon-pause" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
         <span id="play-label">Begin</span>
       </button>
+      <button id="practise" class="quiet practise" type="button" aria-pressed="false">Sing it back</button>
       <label class="field">Sit for
         <select id="sitting">
           <option value="0">as long as I like</option>

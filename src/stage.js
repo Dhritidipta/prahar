@@ -238,13 +238,18 @@ export function createStage(context, random) {
   return {
     context,
 
-    begin(raga) {
+    /** Hertz of the lower Sa. */
+    get sa() { return sa; },
+
+    /** With `isLesson` only the drone starts, and the melody waits for call(). */
+    begin(raga, { isLesson = false } = {}) {
       if (sitting) fadeOut(sitting, CROSSFADE_SECONDS);
       const now = context.currentTime;
       const opening = now + STRING_GAP_SECONDS * 4;
       sitting = {
         raga,
-        taal,
+        isLesson,
+        taal: isLesson ? null : taal,
         melody: createMelody(raga, random),
         droneOut: new GainNode(context, { gain: 0 }),
         melodyOut: new GainNode(context, { gain: 1 }),
@@ -273,15 +278,24 @@ export function createStage(context, random) {
       if (!sitting) return;
       scheduleDrone(sitting, until);
       scheduleTabla(sitting, until);
-      while (!sitting.ending && sitting.melodyAt < until) playPhrase(sitting, sitting.melody.nextPhrase());
+      while (!sitting.isLesson && !sitting.ending && sitting.melodyAt < until) playPhrase(sitting, sitting.melody.nextPhrase());
       const forgotten = context.currentTime - REMEMBER_SECONDS;
       sitting.events = sitting.events.filter((event) => event.at > forgotten);
+    },
+
+    /** Plays one phrase of a lesson. Returns the time at which it starts. */
+    call(notes) {
+      sitting.melodyAt = context.currentTime + 0.3;
+      const startsAt = sitting.melodyAt;
+      playPhrase(sitting, { notes, silence: 0 });
+      return startsAt;
     },
 
     /** Brings the melody home to Sa. Returns the seconds until the last note has faded. */
     finish() {
       if (!sitting || sitting.ending) return 0;
       sitting.ending = true;
+      sitting.melodyAt = Math.max(sitting.melodyAt, context.currentTime + 0.1);
       const notes = sitting.melody.homecoming();
       if (sitting.taal) closeOnSam(sitting, notes);
       else playPhrase(sitting, { notes, silence: 2 });

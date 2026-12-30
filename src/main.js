@@ -1,4 +1,5 @@
 import { makeInstallable } from './install.js';
+import { createPractice } from './practice.js';
 import { createRandom } from './random.js';
 import { notesOf, partnerOf, ragaForMoment } from './ragas.js';
 import { recordPerformance } from './recording.js';
@@ -24,6 +25,7 @@ const scene = createScene($('scene'), {
 });
 
 const timer = createTimer();
+const practice = createPractice({ list: $('phrase'), message: $('teacher') });
 const watches = createWatchStrip($('prahars'), (chosen) => choose(chosen, { follow: false }));
 
 let stage = null;
@@ -72,7 +74,29 @@ function restart() {
   if (!playing) return;
   // Choosing something new during the last notes means the listener wants to go on.
   cancelHomecoming();
-  stage.begin(raga);
+  beginMusic();
+}
+
+/** Starts the raga, or a lesson in it. */
+function beginMusic() {
+  const isLesson = $('practise').getAttribute('aria-pressed') === 'true';
+  stage.begin(raga, { isLesson });
+  if (isLesson) practice.start(stage, raga, createRandom(Date.now()));
+  $('scale').hidden = isLesson;
+}
+
+function setPractising(value) {
+  $('practise').setAttribute('aria-pressed', String(value));
+  if (!value) endPractice();
+  if (playing) restart();
+  else if (value) play();
+}
+
+/** Closes the microphone and brings the scale back. */
+function endPractice() {
+  const tally = practice.stop();
+  $('scale').hidden = false;
+  if (tally?.phrases) $('teacher').textContent = `You sang ${tally.right} of ${tally.phrases} phrases right.`;
 }
 
 function openStage() {
@@ -134,13 +158,14 @@ async function play() {
   setPlaying(true, `Playing raga ${raga.name}`);
   await stage.context.resume();
   if (!playing) return;
-  stage.begin(raga);
+  beginMusic();
   if (timer.left(Date.now()) === null) startSitting();
   else timer.resume(Date.now());
 }
 
 function pause(message = 'Paused') {
   cancelHomecoming();
+  endPractice();
   setPlaying(false, message);
   timer.pause(Date.now());
   stage.hush();
@@ -160,6 +185,7 @@ function showRemaining() {
 /** The clock ran out: let the melody resolve, then stop. */
 function endSitting() {
   timer.clear();
+  endPractice();
   homecoming = setTimeout(() => pause('Your sitting is over'), stage.finish() * 1000);
 }
 
@@ -247,6 +273,7 @@ function showTablaLevel() {
 
 function bindControls() {
   $('play').addEventListener('click', () => (playing ? pause() : play()));
+  $('practise').addEventListener('click', () => setPractising($('practise').getAttribute('aria-pressed') !== 'true'));
   $('now').addEventListener('click', () => choose(ragaForMoment(new Date()), { follow: true }));
   $('partner').addEventListener('click', () => choose(partnerOf(raga), { follow: followingClock }));
   $('save').addEventListener('click', saveRecording);
