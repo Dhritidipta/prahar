@@ -1,12 +1,16 @@
 import { rainLoop, roomResponse } from './ambience.js';
 import { createMelody } from './melody.js';
+import { TAALS, fitToTaal, nextLanding, nextSam, tihaiBefore, tihaiSeconds } from './rhythm.js';
 import { santoorString, tanpuraString } from './strings.js';
 import { PITCHES, USUAL_PITCH, frequencyOf, parseSwaras } from './swara.js';
+import { tablaVoice, voicesOf } from './tabla.js';
 
 const LOOK_AHEAD_SECONDS = 3;
 const STRING_GAP_SECONDS = 1.35;
 const CROSSFADE_SECONDS = 1.6;
 const MASTER_LEVEL = 1.4;
+/** Notes older than this are of no use to anyone drawing them. */
+const REMEMBER_SECONDS = 60;
 
 /**
  * Everything that makes sound, wired to any audio context, live or offline.
@@ -25,11 +29,14 @@ export function createStage(context, random) {
   const levels = {
     drone: new GainNode(context, { gain: 0.5 }),
     melody: new GainNode(context, { gain: 0.5 }),
+    tabla: new GainNode(context, { gain: 0.5 }),
     rain: new GainNode(context, { gain: 0 }),
   };
   levels.drone.connect(master);
   levels.melody.connect(master);
   levels.melody.connect(room);
+  levels.tabla.connect(master);
+  levels.tabla.connect(new GainNode(context, { gain: 0.25 })).connect(room);
   levels.rain.connect(master);
 
   const rain = new AudioBufferSourceNode(context, {
@@ -49,10 +56,11 @@ export function createStage(context, random) {
     imag: new Float32Array([0, 1, 0.34, 0.16, 0.05, 0.02]),
   });
 
-  const plucks = new Map();
+  const sounds = new Map();
   let sitting = null;
   let instrument = 'bansuri';
   let sa = PITCHES[USUAL_PITCH];
+  let taal = null;
 
   function toBuffer(samples) {
     const buffer = context.createBuffer(1, samples.length, context.sampleRate);
@@ -60,12 +68,16 @@ export function createStage(context, random) {
     return buffer;
   }
 
-  /** Strings are slow to model, so each pitch is rendered once and kept. */
-  function stringBuffer(model, frequency) {
-    const key = `${model.name}:${frequency.toFixed(2)}`;
-    if (!plucks.has(key)) plucks.set(key, toBuffer(model(frequency, context.sampleRate)));
-    return plucks.get(key);
+  /** Instruments are slow to model, so each sound is rendered once and kept. */
+  function soundOf(key, model) {
+    if (!sounds.has(key)) sounds.set(key, toBuffer(model()));
+    return sounds.get(key);
   }
+
+  const stringBuffer = (model, frequency) => soundOf(
+    `${model.name}:${frequency.toFixed(2)}`, () => model(frequency, context.sampleRate),
+  );
+  const tablaBuffer = (voice) => soundOf(voice, () => tablaVoice(voice, sa * 2, context.sampleRate, random));
 
   function playBuffer(buffer, at, gain, pan, output) {
     const source = new AudioBufferSourceNode(context, { buffer });
@@ -75,9 +87,9 @@ export function createStage(context, random) {
     source.start(at);
   }
 
-  function scheduleDrone(target) {
+  function scheduleDrone(target, until) {
     const strings = [`${target.raga.drone}.`, 'S', 'S', 'S.'];
-    while (target.droneAt < context.currentTime + LOOK_AHEAD_SECONDS) {
+    while (target.droneAt < until) {
       const index = target.stringIndex % strings.length;
       const [note] = parseSwaras(strings[index]);
       const buffer = stringBuffer(tanpuraString, frequencyOf(note, sa));
@@ -87,14 +99,58 @@ export function createStage(context, random) {
     }
   }
 
-  function playPhrase(target, phrase) {
-    if (instrument === 'santoor') playSantoor(target, phrase.notes);
-    else playBansuri(target, phrase.notes);
-    for (const note of phrase.notes) {
+  function playStroke(target, stroke, at, gain) {
+    for (const voice of voicesOf(stroke)) {
+      const isBass = voice === 'ge' || voice === 'ke';
+      playBuffer(tablaBuffer(voice), at, gain * 0.7, isBass ? -0.12 : 0.12, target.tablaOut);
+    }
+  }
+
+  /** The tabla repeats its cycle, never quite the same way twice, until the closing tihai. */
+  function scheduleTabla(target, until) {
+    if (!target.taal) return;
+    const { beat, beats, landings } = target.taal;
+    while (target.beatAt < Math.min(until, target.tablaStopsAt)) {
+      const index = target.beatIndex % beats.length;
+      const strokes = beats[index];
+      const weight = index === 0 ? 1 : landings.includes(index) ? 0.85 : 0.7;
+      strokes.forEach((stroke, i) => {
+        const at = target.beatAt + (i / strokes.length) * beat + random.between(0, 0.008);
+        playStroke(target, stroke, at, (weight / strokes.length ** 0.3) * random.between(0.85, 1));
+      });
+      target.beatIndex += 1;
+      target.beatAt = target.samAt + target.beatIndex * beat;
+    }
+  }
+
+  function playPhrase(target, phrase, landOn = (time) => nextLanding(target.taal, target.samAt, time)) {
+    let { notes } = phrase;
+    if (target.taal) {
+      const fitted = fitToTaal(notes, { taal: target.taal, earliest: target.melodyAt, landOn });
+      target.melodyAt = fitted.startsAt;
+      notes = fitted.notes;
+    }
+    if (instrument === 'santoor') playSantoor(target, notes);
+    else playBansuri(target, notes);
+    for (const note of notes) {
       target.events.push({ at: target.melodyAt, note });
       target.melodyAt += note.seconds;
     }
-    target.melodyAt += phrase.silence;
+    // The tabla fills the pauses, so they need not be as long.
+    target.melodyAt += target.taal ? phrase.silence / 2 : phrase.silence;
+  }
+
+  /** Melody and tabla agree on a sam far enough off for a tihai, and both end there. */
+  function closeOnSam(target, notes) {
+    const room = target.beatAt + tihaiSeconds(target.taal);
+    let samOfAll = 0;
+    playPhrase(target, { notes, silence: 2 }, (time) => {
+      samOfAll = nextSam(target.taal, target.samAt, Math.max(time, room));
+      return samOfAll;
+    });
+    const closing = tihaiBefore(target.taal, samOfAll);
+    target.tablaStopsAt = closing[0].at - 0.01;
+    for (const { at, stroke } of closing) playStroke(target, stroke, at, at === samOfAll ? 1.1 : 0.9);
   }
 
   function playSantoor(target, notes) {
@@ -169,66 +225,86 @@ export function createStage(context, random) {
 
   function fadeOut(old, seconds) {
     const now = context.currentTime;
-    for (const node of [old.droneOut, old.melodyOut]) {
+    const outputs = [old.droneOut, old.melodyOut, old.tablaOut];
+    for (const node of outputs) {
       node.gain.cancelScheduledValues(now);
       node.gain.setTargetAtTime(0, now, seconds / 4);
     }
     setTimeout(() => {
-      old.droneOut.disconnect();
-      old.melodyOut.disconnect();
+      for (const node of outputs) node.disconnect();
     }, seconds * 1000 + 500);
   }
 
   return {
     context,
 
-    begin(raga) {
+    /** Hertz of the lower Sa. */
+    get sa() { return sa; },
+
+    /** With `isLesson` only the drone starts, and the melody waits for call(). */
+    begin(raga, { isLesson = false } = {}) {
       if (sitting) fadeOut(sitting, CROSSFADE_SECONDS);
       const now = context.currentTime;
+      const opening = now + STRING_GAP_SECONDS * 4;
       sitting = {
         raga,
+        isLesson,
+        taal: isLesson ? null : taal,
         melody: createMelody(raga, random),
         droneOut: new GainNode(context, { gain: 0 }),
         melodyOut: new GainNode(context, { gain: 1 }),
+        tablaOut: new GainNode(context, { gain: 1 }),
         droneAt: now + 0.15,
         stringIndex: 0,
-        melodyAt: now + STRING_GAP_SECONDS * 4,
+        melodyAt: opening,
+        samAt: opening,
+        beatAt: opening,
+        beatIndex: 0,
+        tablaStopsAt: Infinity,
         events: [],
         ending: false,
       };
       sitting.droneOut.connect(levels.drone);
       sitting.droneOut.gain.setTargetAtTime(1, now, 0.5);
       sitting.melodyOut.connect(levels.melody);
+      sitting.tablaOut.connect(levels.tabla);
       master.gain.cancelScheduledValues(now);
       master.gain.setTargetAtTime(MASTER_LEVEL, now, 0.3);
       this.tick();
     },
 
-    /** Schedules whatever falls inside the look-ahead window. Safe to call at any time. */
-    tick() {
+    /** Schedules everything up to `until`, usually a little ahead of now. Safe to call at any time. */
+    tick(until = context.currentTime + LOOK_AHEAD_SECONDS) {
       if (!sitting) return;
-      scheduleDrone(sitting);
-      while (!sitting.ending && sitting.melodyAt < context.currentTime + LOOK_AHEAD_SECONDS) {
-        playPhrase(sitting, sitting.melody.nextPhrase());
-      }
+      scheduleDrone(sitting, until);
+      scheduleTabla(sitting, until);
+      while (!sitting.isLesson && !sitting.ending && sitting.melodyAt < until) playPhrase(sitting, sitting.melody.nextPhrase());
+      const forgotten = context.currentTime - REMEMBER_SECONDS;
+      sitting.events = sitting.events.filter((event) => event.at > forgotten);
+    },
+
+    /** Plays one phrase of a lesson. Returns the time at which it starts. */
+    call(notes) {
+      sitting.melodyAt = context.currentTime + 0.3;
+      const startsAt = sitting.melodyAt;
+      playPhrase(sitting, { notes, silence: 0 });
+      return startsAt;
     },
 
     /** Brings the melody home to Sa. Returns the seconds until the last note has faded. */
     finish() {
       if (!sitting || sitting.ending) return 0;
       sitting.ending = true;
-      playPhrase(sitting, { notes: sitting.melody.homecoming(), silence: 2 });
+      sitting.melodyAt = Math.max(sitting.melodyAt, context.currentTime + 0.1);
+      const notes = sitting.melody.homecoming();
+      if (sitting.taal) closeOnSam(sitting, notes);
+      else playPhrase(sitting, { notes, silence: 2 });
       return sitting.melodyAt - context.currentTime;
     },
 
     hush() {
       master.gain.cancelScheduledValues(context.currentTime);
       master.gain.setTargetAtTime(0, context.currentTime, 0.25);
-    },
-
-    unhush() {
-      master.gain.cancelScheduledValues(context.currentTime);
-      master.gain.setTargetAtTime(MASTER_LEVEL, context.currentTime, 0.2);
     },
 
     setLevel(name, value) {
@@ -239,19 +315,24 @@ export function createStage(context, random) {
       instrument = name;
     },
 
+    /** A key of TAALS, or anything else for a melody without tabla. Heard from the next begin(). */
+    setTaal(name) {
+      taal = TAALS[name] ?? null;
+    },
+
     /** Sa for the drone, in hertz. The melody sits an octave above. Heard from the next begin(). */
     setSa(frequency) {
       sa = frequency;
-      plucks.clear();
+      sounds.clear();
     },
 
-    /** Notes whose moment has come since the last call. */
+    /** Notes whose moment has come since the last call, as { note, ago }, with `ago` in seconds. */
     takeSoundedNotes() {
       if (!sitting) return [];
       const now = context.currentTime;
       const sounded = sitting.events.filter((event) => event.at <= now);
       sitting.events = sitting.events.filter((event) => event.at > now);
-      return sounded.map((event) => event.note);
+      return sounded.map(({ at, note }) => ({ note, ago: now - at }));
     },
   };
 }

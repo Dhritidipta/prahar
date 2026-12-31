@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createMelody, ceilingAt, walk } from '../src/melody.js';
-import { RAGAS, notesOf, ragaForHour } from '../src/ragas.js';
+import { RAGAS, notesOf, partnerOf, ragaForMoment, ragasForHour } from '../src/ragas.js';
 import { createRandom } from '../src/random.js';
 import { frequencyOf, parseSwaras } from '../src/swara.js';
 import { loadSettings } from '../src/settings.js';
@@ -22,12 +22,22 @@ test('tuning is just intonation', () => {
   assert.equal(frequencyOf(upperSa, 200), 400);
 });
 
-test('every hour has exactly one raga', () => {
+test('every hour has two ragas, which are partners', () => {
   for (let hour = 0; hour < 24; hour += 1) {
-    assert.equal(RAGAS.filter((r) => hour >= r.from && hour < r.to).length, 1);
+    const [first, second, ...rest] = ragasForHour(hour);
+    assert.equal(rest.length, 0);
+    assert.equal(partnerOf(first), second);
+    assert.equal(partnerOf(second), first);
   }
-  assert.equal(ragaForHour(6.5).name, 'Bhairav');
-  assert.equal(ragaForHour(23.99).name, 'Bageshri');
+  assert.deepEqual(ragasForHour(6.5).map((r) => r.name), ['Bhairav', 'Ahir Bhairav']);
+  assert.equal(new Set(RAGAS.map((r) => r.name)).size, RAGAS.length);
+});
+
+test('the ragas of a watch take turns by date, on the local clock', () => {
+  const evening = (day, hour = 23, minute = 59) => ragaForMoment(new Date(2027, 0, day, hour, minute)).name;
+  assert.notEqual(evening(1), evening(2));
+  assert.equal(evening(1), evening(3));
+  assert.equal(evening(1), evening(1, 21, 0));
 });
 
 test('a walk climbs by the ascent and falls by the descent', () => {
